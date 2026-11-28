@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+VERB="${1:-}"
+
+COMPAT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+STEAM_ROOT="$(cd "$COMPAT_DIR/../.." && pwd)"
+
+# Optional user overrides (e.g. GS_PROTON_BIN, GS_SLR_ENTRY, GS_WRAPPER)
+COMPAT_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/gs-wrapper/compat.env"
+if [ -r "$COMPAT_ENV" ]; then
+    # shellcheck disable=SC1090
+    source "$COMPAT_ENV"
+fi
+
+# Collect all Steam library roots from libraryfolders.vdf (plus STEAM_ROOT)
+LIBRARY_ROOTS=("$STEAM_ROOT")
+LIB_VDF="$STEAM_ROOT/steamapps/libraryfolders.vdf"
+if [ -r "$LIB_VDF" ]; then
+    while IFS= read -r p; do
+        [ -n "$p" ] && [ -d "$p" ] && LIBRARY_ROOTS+=("$p")
+    done < <(sed -n 's/^[[:space:]]*"path"[[:space:]]*"\([^"]*\)".*/\1/p' "$LIB_VDF")
+fi
+
+# Auto-detect gs-wrapper script
+find_gs_wrapper() {
+    local candidates=(
+        "${GS_WRAPPER:-}"
+        "$STEAM_ROOT/../gs-wrapper"
+        "$HOME/.local/bin/gs-wrapper"
+        "$HOME/.local/share/gs-wrapper/gs-wrapper"
+    )
+    for c in "${candidates[@]}"; do
+        if [ -n "$c" ] && [ -x "$c" ]; then
+            printf '%s\n' "$c"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Auto-detect preferred Proton binary
+find_proton() {
+    if [ -n "${GS_PROTON_BIN:-}" ] && [ -x "$GS_PROTON_BIN" ]; then
+        printf '%s\n' "$GS_PROTON_BIN"
+        return 0
+    fi
+
+    # 1. Proton-GE Latest (managed by ProtonPlus)
+    if [ -x "$STEAM_ROOT/compatibilitytools.d/Proton-GE Latest/proton" ]; then
+        printf '%s\n' "$STEAM_ROOT/compatibilitytools.d/Proton-GE Latest/proton"
+        return 0
+    fi
+
+    # 2. Newest versioned GE-Proton* in compatibilitytools.d
+    local latest_ge=""
+    latest_ge=$(ls -1dt "$STEAM_ROOT/compatibilitytools.d"/GE-Proton*/proton 2>/dev/null | head -n 1 || true)
+    if [ -n "$latest_ge" ] && [ -x "$latest_ge" ]; then
+        printf '%s\n' "$latest_ge"
+        return 0
+    fi
+
+    # 3. Official Valve Proton builds across Steam library folders
+    local names=("Proton - Experimental" "Proton 10.0" "Proton Hotfix" "Proton 9.0" "Proton 9.0 (Beta)")
+    for name in "${names[@]}"; do
+        for root in "${LIBRARY_ROOTS[@]}"; do
+            if [ -x "$root/steamapps/common/$name/proton" ]; then
+                printf '%s\n' "$root/steamapps/common/$name/proton"
+                return 0
+            fi
+        done
+    done
+
+    return 1
+}
+
+# Auto-detect matching Steam Linux Runtime entrypoint for the selected Proton
+find_slr() {
+    if [ -n "${GS_SLR_ENTRY:-}" ] && [ -x "$GS_SLR_ENTRY" ]; then
+        printf '%s\n' "$GS_SLR_ENTRY"
+        return 0
+    fi
+
+    local proton_dir req_appid=""
+    proton_dir="$(dirname "$PROTON_BIN")"
+    if [ -r "$proton_dir/toolmanifest.vdf" ]; then
+        req_appid=$(sed -n 's/^[[:space:]]*"require_tool_appid"[[:space:]]*"\([0-9]*\)".*/\1/p' "$proton_dir/toolmanifest.vdf" | head -n 1)
+    fi
+
+    local runtimes=()
+    case "$req_appid" in
+        4183110) runtimes=("SteamLinuxRuntime_4" "SteamLinuxRuntime_sniper") ;;
+        1628350) runtimes=("SteamLinuxRuntime_sniper" "SteamLinuxRuntime_4") ;;
+        *)       runtimes=("SteamLinuxRuntime_4" "SteamLinuxRuntime_sniper" "SteamLinuxRuntime_soldier") ;;
+    esac
+
+    for rt in "${runtimes[@]}"; do
+        for root in "${LIBRARY_ROOTS[@]}"; do
+            if [ -x "$root/steamapps/common/$rt/_v2-entry-point" ]; then
+                printf '%s\n' "$root/steamapps/common/$rt/_v2-entry-point"
+                return 0
+            fi
+        done
+    done
+
+    return 1
+}
+
+PROTON_BIN="$(find_proton || true)"
+if [ -z "$PROTON_BIN" ]; then
+    echo "gs-wrapper-compat: could not find a Proton installation. Set GS_PROTON_BIN in $COMPAT_ENV." >&2
+    exit 1
+fi
+
+# Non-launch Steam helper verbs (e.g. getcompatpath, getnativepath):
+# delegate directly to Proton without popping up the GUI.
+case "$VERB" in
+    waitforexitandrun|run)
+        ;;
+    *)
+        exec "$PROTON_BIN" "$@"
+        ;;
+esac
+
+GS_WRAPPER_BIN="$(find_gs_wrapper || true)"
+if [ -z "$GS_WRAPPER_BIN" ]; then
+    echo "gs-wrapper-compat: could not find gs-wrapper script." >&2
+    exit 1
+fi
+
+SLR_ENTRY="$(find_slr || true)"
+
+# Run gs-wrapper outside pressure-vessel so flatpak-spawn & gamescope are available,
+# then enter SteamLinuxRuntime -> Proton.
+if [ -n "$SLR_ENTRY" ]; then
+    exec "$GS_WRAPPER_BIN" "$SLR_ENTRY" --verb="$VERB" -- "$PROTON_BIN" "$@"
+else
+    exec "$GS_WRAPPER_BIN" "$PROTON_BIN" "$@"
+fi

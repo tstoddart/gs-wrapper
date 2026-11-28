@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_PATH="$(readlink -f "$0")"
+SCRIPT_DIR="$(dirname "$SCRIPT_PATH")"
+QML_PATH="$SCRIPT_DIR/gs-wrapper.qml"
+
+IN_FLATPAK=0
+if [ -f /.flatpak-info ]; then
+    IN_FLATPAK=1
+fi
+
+run_host() {
+    if [ "$IN_FLATPAK" -eq 1 ]; then
+        flatpak-spawn --host "$@"
+    else
+        "$@"
+    fi
+}
+
+# Try to detect the active display's true physical resolution from Hyprland first
+# (unaffected by Wayland/XWayland scaling). If unavailable, Quickshell falls back
+# to win.screen.width * win.screen.devicePixelRatio.
+ACTIVE_W=""
+ACTIVE_H=""
+ACTIVE_NAME=""
+
+HYPR_MON=$(run_host hyprctl monitors -j 2>/dev/null || true)
+if [ -n "$HYPR_MON" ]; then
+    PARSED=$(printf '%s' "$HYPR_MON" | run_host python3 -c '
+import json, sys
+try:
+    mons = json.load(sys.stdin)
+    focused = next((m for m in mons if m.get("focused")), mons[0] if mons else None)
+    if focused:
+        print(f"{focused.get(\"width\", \"\")} {focused.get(\"height\", \"\")} {focused.get(\"name\", \"\")}")
+except Exception:
+    pass
+' 2>/dev/null || true)
+    if [ -n "$PARSED" ]; then
+        read -r ACTIVE_W ACTIVE_H ACTIVE_NAME <<<"$PARSED"
+    fi
+fi
+
+# Read live Noctalia palette from ~/.config/hypr/hyprtoolkit.conf if present
+THEME_CONF=$(run_host sh -c 'cat "$HOME/.config/hypr/hyprtoolkit.conf" 2>/dev/null' || true)
+read_theme_color() {
+    local key="$1"
+    printf '%s\n' "$THEME_CONF" \
+        | sed -n "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*rgba(\([0-9a-fA-F]\{6\}\)[0-9a-fA-F]*).*/#\1/p" \
+        | head -n 1
+}
+
+COL_BG=$(read_theme_color background)
+COL_BASE=$(read_theme_color base)
+COL_ALT=$(read_theme_color alternate_base)
+COL_TEXT=$(read_theme_color text)
+COL_BRIGHT=$(read_theme_color bright_text)
+COL_ACCENT=$(read_theme_color accent)
+COL_ACCENT2=$(read_theme_color accent_secondary)
+
+# Read live Noctalia font & corner radius from ~/.local/state/noctalia/settings.toml if present
+NOCTALIA_SETTINGS=$(run_host sh -c 'cat "$HOME/.local/state/noctalia/settings.toml" 2>/dev/null' || true)
+FONT_FAMILY=$(printf '%s\n' "$NOCTALIA_SETTINGS" \
+    | sed -n 's/^[[:space:]]*font_family[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
+    | head -n 1)
+RADIUS_SCALE=$(printf '%s\n' "$NOCTALIA_SETTINGS" \
+    | sed -n 's/^[[:space:]]*corner_radius_scale[[:space:]]*=[[:space:]]*\([0-9.]*\).*/\1/p' \
+    | head -n 1)
+
+# Identify the game for the header and per-game remembered settings
+GAME_ID="${SteamAppId:-}"
+GAME_NAME="${SteamAppId:+Steam App $SteamAppId}"
+if [ -z "$GAME_NAME" ] && [ "$#" -gt 0 ]; then
+    GAME_NAME="$(basename "$1")"
+fi
+if [ -z "$GAME_ID" ]; then
+    GAME_ID="$(printf '%s' "${GAME_NAME:-default}" | tr -cs 'A-Za-z0-9._-' '_')"
+fi
+
+# Load last-used settings for this game (stored on host under ~/.config/gs-wrapper/games/)
+PREV_JSON=$(run_host sh -c 'cat "${XDG_CONFIG_HOME:-$HOME/.config}/gs-wrapper/games/$1.json" 2>/dev/null' _ "$GAME_ID" || true)
+
+# Launch the Quickshell overlay on the host
+QS_OUT=$(run_host env \
+    GS_ACTIVE_W="$ACTIVE_W" \
+    GS_ACTIVE_H="$ACTIVE_H" \
+    GS_ACTIVE_NAME="$ACTIVE_NAME" \
+    GS_GAME_NAME="$GAME_NAME" \
+    GS_PREV_JSON="$PREV_JSON" \
+    GS_COL_BG="$COL_BG" \
+    GS_COL_BASE="$COL_BASE" \
+    GS_COL_ALT="$COL_ALT" \
+    GS_COL_TEXT="$COL_TEXT" \
+    GS_COL_BRIGHT="$COL_BRIGHT" \
+    GS_COL_ACCENT="$COL_ACCENT" \
+    GS_COL_ACCENT2="$COL_ACCENT2" \
+    GS_FONT_FAMILY="$FONT_FAMILY" \
+    GS_RADIUS_SCALE="$RADIUS_SCALE" \
+    qs --no-color -p "$QML_PATH" 2>&1 || true)
+
+RESULT_JSON=$(printf '%s\n' "$QS_OUT" | sed -n 's/.*GS_WRAPPER_RESULT://p' | tail -n 1)
+
+if [ -z "$RESULT_JSON" ]; then
+    if printf '%s\n' "$QS_OUT" | grep -q "GS_WRAPPER_CANCELLED"; then
+        exit 0
+    fi
+    printf 'gs-wrapper: GUI did not return a launch config:\n%s\n' "$QS_OUT" >&2
+    exit 1
+fi
+
+# Persist chosen settings for this game
+run_host sh -c '
+    dir="${XDG_CONFIG_HOME:-$HOME/.config}/gs-wrapper/games"
+    mkdir -p "$dir"
+    printf "%s\n" "$2" > "$dir/$1.json"
+' _ "$GAME_ID" "$RESULT_JSON" 2>/dev/null || true
+
+get_field() {
+    printf '%s\n' "$RESULT_JSON" | sed -n "s/.*\"$1\":\([0-9]*\).*/\1/p"
+}
+
+PROTON_WAYLAND_NATIVE=$(get_field proton_wayland_native)
+USE_GAMESCOPE=$(get_field use_gamescope)
+RENDER_W=$(get_field render_w)
+RENDER_H=$(get_field render_h)
+USE_FSR=$(get_field use_fsr)
+FSR_W=$(get_field fsr_w)
+FSR_H=$(get_field fsr_h)
+FPS_CAP_VSYNC=$(get_field fps_cap_vsync)
+
+if [ "${PROTON_WAYLAND_NATIVE:-0}" -eq 1 ]; then
+    export PROTON_WAYLAND_NATIVE=1
+    export PROTON_ENABLE_WAYLAND=1
+fi
+
+if [ "${FPS_CAP_VSYNC:-0}" -eq 1 ]; then
+    export MESA_VK_WSI_PRESENT_MODE=fifo
+fi
+
+if [ "$#" -eq 0 ]; then
+    printf 'gs-wrapper: no command provided. Selected config: %s\n' "$RESULT_JSON" >&2
+    exit 0
+fi
+
+if [ "${USE_GAMESCOPE:-0}" -eq 1 ]; then
+    GS_ARGS=()
+    if [ "${USE_FSR:-0}" -eq 1 ]; then
+        GS_ARGS+=(-W "$FSR_W" -H "$FSR_H" -w "$RENDER_W" -h "$RENDER_H" -F fsr)
+    else
+        GS_ARGS+=(-W "$RENDER_W" -H "$RENDER_H" -w "$RENDER_W" -h "$RENDER_H")
+    fi
+    if [ "${FPS_CAP_VSYNC:-0}" -eq 1 ]; then
+        GS_ARGS+=(-r 60 --framerate-limit 60)
+    fi
+    GS_ARGS+=(-f)
+    exec gamescope "${GS_ARGS[@]}" -- "$@"
+else
+    exec "$@"
+fi

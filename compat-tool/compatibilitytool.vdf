@@ -1,0 +1,13 @@
+"compatibilitytools"
+{
+  "compat_tools"
+  {
+    "gs-wrapper"
+    {
+      "install_path" "."
+      "display_name" "gs-wrapper"
+      "from_oslist"  "windows"
+      "to_oslist"    "linux"
+    }
+  }
+}
