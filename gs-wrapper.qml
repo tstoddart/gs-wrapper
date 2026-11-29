@@ -90,8 +90,11 @@ ShellRoot {
 
         if (prev) {
             protonWaylandCheck.checked = !!prev.proton_wayland_native;
+            protonFsr4Check.checked = !!prev.proton_fsr4_upgrade;
+            protonFsr4WatermarkCheck.checked = !!prev.proton_fsr4_watermark;
             useGamescopeCheck.checked = (prev.use_gamescope !== undefined) ? !!prev.use_gamescope : true;
             fpsCapCheck.checked = (prev.fps_cap_vsync !== undefined) ? !!prev.fps_cap_vsync : true;
+            useMangohudCheck.checked = !!prev.use_mangohud;
         }
 
         var sameDisplay = prev && prev.active_w === w && prev.active_h === h;
@@ -143,13 +146,16 @@ ShellRoot {
             active_w: activeW,
             active_h: activeH,
             proton_wayland_native: protonWaylandCheck.checked ? 1 : 0,
+            proton_fsr4_upgrade: protonFsr4Check.checked ? 1 : 0,
+            proton_fsr4_watermark: (protonFsr4Check.checked && protonFsr4WatermarkCheck.checked) ? 1 : 0,
             use_gamescope: useGamescopeCheck.checked ? 1 : 0,
             render_w: parseInt(renderWField.text) || activeW,
             render_h: parseInt(renderHField.text) || activeH,
             use_fsr: (useGamescopeCheck.checked && useFsrCheck.checked) ? 1 : 0,
             fsr_w: parseInt(fsrWField.text) || activeW,
             fsr_h: parseInt(fsrHField.text) || activeH,
-            fps_cap_vsync: fpsCapCheck.checked ? 1 : 0
+            fps_cap_vsync: fpsCapCheck.checked ? 1 : 0,
+            use_mangohud: useMangohudCheck.checked ? 1 : 0
         };
         console.log("GS_WRAPPER_RESULT:" + JSON.stringify(payload));
         Qt.quit();
@@ -240,6 +246,7 @@ ShellRoot {
                 // Environment / mode toggles
                 CheckBox {
                     id: protonWaylandCheck
+                    Layout.fillWidth: true
                     text: "Proton Wayland native (PROTON_WAYLAND_NATIVE / PROTON_ENABLE_WAYLAND)"
                     checked: false
                     font.family: root.fontFamily
@@ -251,6 +258,43 @@ ShellRoot {
                         wrapMode: Text.WordWrap
                         verticalAlignment: Text.AlignVCenter
                         leftPadding: protonWaylandCheck.indicator.width + protonWaylandCheck.spacing
+                    }
+                }
+
+                CheckBox {
+                    id: protonFsr4Check
+                    Layout.fillWidth: true
+                    text: "Proton FSR4 upgrade (PROTON_FSR4_UPGRADE)"
+                    checked: false
+                    font.family: root.fontFamily
+                    contentItem: Text {
+                        text: protonFsr4Check.text
+                        color: root.colText
+                        font.family: root.fontFamily
+                        font.pixelSize: 13
+                        wrapMode: Text.WordWrap
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: protonFsr4Check.indicator.width + protonFsr4Check.spacing
+                    }
+                }
+
+                CheckBox {
+                    id: protonFsr4WatermarkCheck
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 20
+                    text: "FSR4 watermark / indicator (FSR4_WATERMARK / PROTON_FSR4_INDICATOR)"
+                    checked: false
+                    enabled: protonFsr4Check.checked
+                    opacity: enabled ? 1.0 : 0.45
+                    font.family: root.fontFamily
+                    contentItem: Text {
+                        text: protonFsr4WatermarkCheck.text
+                        color: root.colText
+                        font.family: root.fontFamily
+                        font.pixelSize: 13
+                        wrapMode: Text.WordWrap
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: protonFsr4WatermarkCheck.indicator.width + protonFsr4WatermarkCheck.spacing
                     }
                 }
 
@@ -281,6 +325,21 @@ ShellRoot {
                         font.pixelSize: 13
                         verticalAlignment: Text.AlignVCenter
                         leftPadding: fpsCapCheck.indicator.width + fpsCapCheck.spacing
+                    }
+                }
+
+                CheckBox {
+                    id: useMangohudCheck
+                    text: "MangoHud performance overlay"
+                    checked: false
+                    font.family: root.fontFamily
+                    contentItem: Text {
+                        text: useMangohudCheck.text
+                        color: root.colText
+                        font.family: root.fontFamily
+                        font.pixelSize: 13
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: useMangohudCheck.indicator.width + useMangohudCheck.spacing
                     }
                 }
 

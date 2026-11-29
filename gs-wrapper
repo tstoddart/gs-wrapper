@@ -14,7 +14,7 @@ run_host() {
     if [ "$IN_FLATPAK" -eq 1 ]; then
         flatpak-spawn --host "$@"
     else
-        "$@"
+        env -u LD_PRELOAD -u LD_LIBRARY_PATH "$@"
     fi
 }
 
@@ -121,6 +121,8 @@ get_field() {
 }
 
 PROTON_WAYLAND_NATIVE=$(get_field proton_wayland_native)
+PROTON_FSR4_UPGRADE_OPT=$(get_field proton_fsr4_upgrade)
+PROTON_FSR4_WATERMARK_OPT=$(get_field proton_fsr4_watermark)
 USE_GAMESCOPE=$(get_field use_gamescope)
 RENDER_W=$(get_field render_w)
 RENDER_H=$(get_field render_h)
@@ -128,10 +130,20 @@ USE_FSR=$(get_field use_fsr)
 FSR_W=$(get_field fsr_w)
 FSR_H=$(get_field fsr_h)
 FPS_CAP_VSYNC=$(get_field fps_cap_vsync)
+USE_MANGOHUD=$(get_field use_mangohud)
 
 if [ "${PROTON_WAYLAND_NATIVE:-0}" -eq 1 ]; then
     export PROTON_WAYLAND_NATIVE=1
     export PROTON_ENABLE_WAYLAND=1
+fi
+
+if [ "${PROTON_FSR4_UPGRADE_OPT:-0}" -eq 1 ]; then
+    export PROTON_FSR4_UPGRADE=1
+fi
+
+if [ "${PROTON_FSR4_WATERMARK_OPT:-0}" -eq 1 ]; then
+    export FSR4_WATERMARK=1
+    export PROTON_FSR4_INDICATOR=1
 fi
 
 if [ "${FPS_CAP_VSYNC:-0}" -eq 1 ]; then
@@ -153,8 +165,22 @@ if [ "${USE_GAMESCOPE:-0}" -eq 1 ]; then
     if [ "${FPS_CAP_VSYNC:-0}" -eq 1 ]; then
         GS_ARGS+=(-r 60 --framerate-limit 60)
     fi
+    if [ "${USE_MANGOHUD:-0}" -eq 1 ]; then
+        if command -v mangoapp >/dev/null 2>&1; then
+            GS_ARGS+=(--mangoapp)
+        else
+            export MANGOHUD=1
+        fi
+    fi
     GS_ARGS+=(-f)
     exec gamescope "${GS_ARGS[@]}" -- "$@"
 else
+    if [ "${USE_MANGOHUD:-0}" -eq 1 ]; then
+        if command -v mangohud >/dev/null 2>&1; then
+            exec mangohud "$@"
+        else
+            export MANGOHUD=1
+        fi
+    fi
     exec "$@"
 fi
