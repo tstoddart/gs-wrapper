@@ -1,8 +1,12 @@
 # gs-wrapper
 
-A lightweight, Wayland-native pre-launch overlay for **Gamescope**, **FSR upscaling**, **VSync/FPS caps**, and **Proton Wayland**—built with [Quickshell](https://quickshell.outfoxxed.me/) (`wlr-layer-shell`).
+A lightweight, Wayland-native pre-launch overlay for **Gamescope**, **FSR / FSR 4 / OptiScaler upscaling**, **VSync/FPS caps**, **MangoHud**, **GameMode**, and **Proton Wayland**—built with [Quickshell](https://quickshell.outfoxxed.me/) (`wlr-layer-shell`).
 
 Designed for Linux desktop setups where you switch between different displays (e.g., a 4K 16:9 desktop monitor and a 16:10 remote streaming seat) without rewriting Steam launch options every time.
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="gs-wrapper pre-launch overlay" width="460" />
+</p>
 
 ## Features
 
@@ -13,11 +17,27 @@ Designed for Linux desktop setups where you switch between different displays (e
 - **Flatpak Steam & native Steam support**: automatically bridges out of the Flatpak sandbox via `flatpak-spawn --host` for the Quickshell overlay while keeping `gamescope` outside `pressure-vessel`.
 - **Noctalia theme integration**: automatically reads live palette colors (`~/.config/hypr/hyprtoolkit.conf`), font family, and corner radius scale (`~/.local/state/noctalia/settings.toml`), with clean dark fallbacks when Noctalia isn't installed.
 
+## Upscaling & Launch Options
+
+### Upscaling
+- **Proton FSR 4 upgrade (`PROTON_FSR4_UPGRADE=1`)**: Enables Proton's automatic FSR 3.1 → FSR 4 DLL upgrade on supported Proton builds (e.g., Proton-GE / Proton-EM) and AMD GPUs.
+  - **FSR 4 watermark / indicator (`FSR4_WATERMARK=1`, `PROTON_FSR4_INDICATOR=1`)**: Optional sub-toggle to display the on-screen FSR 4 status indicator in-game so you can verify the upgrade is active.
+- **OptiScaler (`PROTON_USE_OPTISCALER=1`)**: Enables Proton's OptiScaler integration for games that expose DLSS, XeSS, or FSR—allowing you to swap upscalers and tune quality/sharpness live in-game by pressing **`Insert`**.
+- **Gamescope FSR upscaling (`-F fsr`)**: Spatial upscaling handled by Gamescope (`-w/-h` game render resolution → `-W/-H` display output resolution). Useful for older titles or native Linux games without built-in temporal upscalers. Automatically recommends a lower render resolution for displays above 1080p (e.g., `2560×1440` → `3840×2160`, `1920×1200` → `2560×1600`, or 2/3 scale on other high-DPI monitors).
+
+### Other Toggles
+- **Proton Wayland native**: Sets `PROTON_WAYLAND_NATIVE=1` and `PROTON_ENABLE_WAYLAND=1`.
+- **Use Gamescope**: Wraps the game in fullscreen `gamescope` with the chosen render/output resolutions.
+- **60 FPS limit + Mesa Vulkan VSync (`fifo`)**: Sets `MESA_VK_WSI_PRESENT_MODE=fifo` and (when Gamescope is enabled) passes `-r 60 --framerate-limit 60`.
+- **MangoHud performance overlay**: Passes `--mangoapp` to Gamescope when Gamescope is enabled (falling back to `MANGOHUD=1`), or wraps the launch command with `mangohud` when Gamescope is disabled.
+- **GameMode (`gamemoderun`)**: Wraps the launch command with `gamemoderun` to request CPU/GPU performance mode.
+
 ## Requirements
 
 - [Quickshell](https://quickshell.outfoxxed.me/) (`qs`)
 - `gamescope` (for Flatpak Steam, install `org.freedesktop.Platform.VulkanLayer.gamescope` matching Steam's runtime)
 - Wayland compositor with `wlr-layer-shell` support
+- Optional: `mangohud` / `mangoapp` (for the MangoHud toggle), `gamemode` (`gamemoderun`), Proton-GE / Proton-EM (for FSR 4 upgrade and OptiScaler)
 
 ## Installation
 

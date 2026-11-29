@@ -92,6 +92,7 @@ ShellRoot {
             protonWaylandCheck.checked = !!prev.proton_wayland_native;
             protonFsr4Check.checked = !!prev.proton_fsr4_upgrade;
             protonFsr4WatermarkCheck.checked = !!prev.proton_fsr4_watermark;
+            protonOptiscalerCheck.checked = !!prev.proton_use_optiscaler;
             useGamescopeCheck.checked = (prev.use_gamescope !== undefined) ? !!prev.use_gamescope : true;
             fpsCapCheck.checked = (prev.fps_cap_vsync !== undefined) ? !!prev.fps_cap_vsync : true;
             useMangohudCheck.checked = !!prev.use_mangohud;
@@ -149,6 +150,7 @@ ShellRoot {
             proton_wayland_native: protonWaylandCheck.checked ? 1 : 0,
             proton_fsr4_upgrade: protonFsr4Check.checked ? 1 : 0,
             proton_fsr4_watermark: (protonFsr4Check.checked && protonFsr4WatermarkCheck.checked) ? 1 : 0,
+            proton_use_optiscaler: protonOptiscalerCheck.checked ? 1 : 0,
             use_gamescope: useGamescopeCheck.checked ? 1 : 0,
             render_w: parseInt(renderWField.text) || activeW,
             render_h: parseInt(renderHField.text) || activeH,
@@ -297,6 +299,23 @@ ShellRoot {
                         wrapMode: Text.WordWrap
                         verticalAlignment: Text.AlignVCenter
                         leftPadding: protonFsr4WatermarkCheck.indicator.width + protonFsr4WatermarkCheck.spacing
+                    }
+                }
+
+                CheckBox {
+                    id: protonOptiscalerCheck
+                    Layout.fillWidth: true
+                    text: "OptiScaler (PROTON_USE_OPTISCALER — press Insert in-game)"
+                    checked: false
+                    font.family: root.fontFamily
+                    contentItem: Text {
+                        text: protonOptiscalerCheck.text
+                        color: root.colText
+                        font.family: root.fontFamily
+                        font.pixelSize: 13
+                        wrapMode: Text.WordWrap
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: protonOptiscalerCheck.indicator.width + protonOptiscalerCheck.spacing
                     }
                 }
 

@@ -123,6 +123,7 @@ get_field() {
 PROTON_WAYLAND_NATIVE=$(get_field proton_wayland_native)
 PROTON_FSR4_UPGRADE_OPT=$(get_field proton_fsr4_upgrade)
 PROTON_FSR4_WATERMARK_OPT=$(get_field proton_fsr4_watermark)
+PROTON_USE_OPTISCALER_OPT=$(get_field proton_use_optiscaler)
 USE_GAMESCOPE=$(get_field use_gamescope)
 RENDER_W=$(get_field render_w)
 RENDER_H=$(get_field render_h)
@@ -145,6 +146,10 @@ fi
 if [ "${PROTON_FSR4_WATERMARK_OPT:-0}" -eq 1 ]; then
     export FSR4_WATERMARK=1
     export PROTON_FSR4_INDICATOR=1
+fi
+
+if [ "${PROTON_USE_OPTISCALER_OPT:-0}" -eq 1 ]; then
+    export PROTON_USE_OPTISCALER=1
 fi
 
 if [ "${FPS_CAP_VSYNC:-0}" -eq 1 ]; then
