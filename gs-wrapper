@@ -131,6 +131,7 @@ FSR_W=$(get_field fsr_w)
 FSR_H=$(get_field fsr_h)
 FPS_CAP_VSYNC=$(get_field fps_cap_vsync)
 USE_MANGOHUD=$(get_field use_mangohud)
+USE_GAMEMODE=$(get_field use_gamemode)
 
 if [ "${PROTON_WAYLAND_NATIVE:-0}" -eq 1 ]; then
     export PROTON_WAYLAND_NATIVE=1
@@ -155,6 +156,8 @@ if [ "$#" -eq 0 ]; then
     exit 0
 fi
 
+CMD=("$@")
+
 if [ "${USE_GAMESCOPE:-0}" -eq 1 ]; then
     GS_ARGS=()
     if [ "${USE_FSR:-0}" -eq 1 ]; then
@@ -173,14 +176,17 @@ if [ "${USE_GAMESCOPE:-0}" -eq 1 ]; then
         fi
     fi
     GS_ARGS+=(-f)
-    exec gamescope "${GS_ARGS[@]}" -- "$@"
-else
-    if [ "${USE_MANGOHUD:-0}" -eq 1 ]; then
-        if command -v mangohud >/dev/null 2>&1; then
-            exec mangohud "$@"
-        else
-            export MANGOHUD=1
-        fi
+    CMD=(gamescope "${GS_ARGS[@]}" -- "${CMD[@]}")
+elif [ "${USE_MANGOHUD:-0}" -eq 1 ]; then
+    if command -v mangohud >/dev/null 2>&1; then
+        CMD=(mangohud "${CMD[@]}")
+    else
+        export MANGOHUD=1
     fi
-    exec "$@"
 fi
+
+if [ "${USE_GAMEMODE:-0}" -eq 1 ] && command -v gamemoderun >/dev/null 2>&1; then
+    CMD=(gamemoderun "${CMD[@]}")
+fi
+
+exec "${CMD[@]}"

@@ -95,6 +95,7 @@ ShellRoot {
             useGamescopeCheck.checked = (prev.use_gamescope !== undefined) ? !!prev.use_gamescope : true;
             fpsCapCheck.checked = (prev.fps_cap_vsync !== undefined) ? !!prev.fps_cap_vsync : true;
             useMangohudCheck.checked = !!prev.use_mangohud;
+            useGamemodeCheck.checked = !!prev.use_gamemode;
         }
 
         var sameDisplay = prev && prev.active_w === w && prev.active_h === h;
@@ -155,7 +156,8 @@ ShellRoot {
             fsr_w: parseInt(fsrWField.text) || activeW,
             fsr_h: parseInt(fsrHField.text) || activeH,
             fps_cap_vsync: fpsCapCheck.checked ? 1 : 0,
-            use_mangohud: useMangohudCheck.checked ? 1 : 0
+            use_mangohud: useMangohudCheck.checked ? 1 : 0,
+            use_gamemode: useGamemodeCheck.checked ? 1 : 0
         };
         console.log("GS_WRAPPER_RESULT:" + JSON.stringify(payload));
         Qt.quit();
@@ -340,6 +342,21 @@ ShellRoot {
                         font.pixelSize: 13
                         verticalAlignment: Text.AlignVCenter
                         leftPadding: useMangohudCheck.indicator.width + useMangohudCheck.spacing
+                    }
+                }
+
+                CheckBox {
+                    id: useGamemodeCheck
+                    text: "GameMode (gamemoderun)"
+                    checked: false
+                    font.family: root.fontFamily
+                    contentItem: Text {
+                        text: useGamemodeCheck.text
+                        color: root.colText
+                        font.family: root.fontFamily
+                        font.pixelSize: 13
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: useGamemodeCheck.indicator.width + useGamemodeCheck.spacing
                     }
                 }
 
