@@ -159,14 +159,14 @@ ShellRoot {
             use_mangohud: useMangohudCheck.checked ? 1 : 0,
             use_gamemode: useGamemodeCheck.checked ? 1 : 0
         };
-        console.log("GS_WRAPPER_RESULT:" + JSON.stringify(payload));
+        console.info("GS_WRAPPER_RESULT:" + JSON.stringify(payload));
         Qt.quit();
     }
 
     function cancel() {
         if (submitted) return;
         submitted = true;
-        console.log("GS_WRAPPER_CANCELLED");
+        console.info("GS_WRAPPER_CANCELLED");
         Qt.quit();
     }
 
