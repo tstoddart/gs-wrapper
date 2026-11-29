@@ -51,6 +51,35 @@ if [ "$UNINSTALL" -eq 1 ]; then
     exit 0
 fi
 
+# Check mandatory and optional dependencies
+MISSING_REQUIRED=0
+if ! command -v qs >/dev/null 2>&1; then
+    echo "Error: 'qs' (Quickshell) is required but was not found in PATH." >&2
+    echo "  Install Quickshell first: https://quickshell.outfoxxed.me/" >&2
+    MISSING_REQUIRED=1
+fi
+
+if [ "$MISSING_REQUIRED" -ne 0 ]; then
+    exit 1
+fi
+
+if [ "${XDG_SESSION_TYPE:-}" = "x11" ]; then
+    echo "Warning: X11 session detected. gs-wrapper requires a Wayland compositor with wlr-layer-shell support." >&2
+elif [[ "${XDG_CURRENT_DESKTOP:-}" == *GNOME* ]]; then
+    echo "Warning: GNOME detected. Mutter does not support wlr-layer-shell, so the overlay may not appear." >&2
+fi
+
+if ! command -v gamescope >/dev/null 2>&1 && [ "$HAS_FLATPAK_STEAM" -eq 0 ]; then
+    echo "Warning: 'gamescope' not found in PATH (needed for Gamescope/FSR toggles)." >&2
+fi
+
+MISSING_OPT=()
+command -v mangohud >/dev/null 2>&1 || MISSING_OPT+=("mangohud")
+command -v gamemoderun >/dev/null 2>&1 || MISSING_OPT+=("gamemoderun")
+if [ "${#MISSING_OPT[@]}" -gt 0 ]; then
+    echo "Note: optional tools not found (${MISSING_OPT[*]}) — their UI toggles will have no effect until installed."
+fi
+
 mkdir -p "$LOCAL_BIN"
 
 PRIMARY_BIN=""
