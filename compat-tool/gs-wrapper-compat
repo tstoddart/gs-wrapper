@@ -112,23 +112,46 @@ if [ -z "$PROTON_BIN" ]; then
     exit 1
 fi
 
-# Non-launch Steam helper verbs (e.g. getcompatpath, getnativepath):
-# delegate directly to Proton without popping up the GUI.
+SLR_ENTRY="$(find_slr || true)"
+
+exec_proton() {
+    if [ -n "$SLR_ENTRY" ]; then
+        exec "$SLR_ENTRY" --verb="$VERB" -- "$PROTON_BIN" "$@"
+    else
+        exec "$PROTON_BIN" "$@"
+    fi
+}
+
+# Only pop up the GUI for actual game launches (`waitforexitandrun`).
+# - Path-query verbs (getcompatpath, getnativepath, etc.) go straight to Proton.
+# - `run` is used by Steam for background tasks such as shader pre-caching
+#   probes (CGetCompatToolBucketJob) and prefix setup, so delegate to Proton
+#   inside SteamLinuxRuntime without showing the GUI.
 case "$VERB" in
-    waitforexitandrun|run)
+    waitforexitandrun)
+        ;;
+    run)
+        exec_proton "$@"
         ;;
     *)
         exec "$PROTON_BIN" "$@"
         ;;
 esac
 
+# Extra guard: bypass the GUI for background shader probes or install scripts
+# even if invoked with waitforexitandrun.
+TARGET_BIN="${2:-}"
+if [[ "${STEAM_COMPAT_DATA_PATH:-}" == *shader_cache_temp_dir* ]] \
+    || [[ "${TARGET_BIN##*/}" == "iscriptevaluator.exe" ]] \
+    || { [ "${SteamAppId:-0}" = "0" ] && [ "${SteamGameId:-0}" = "0" ]; }; then
+    exec_proton "$@"
+fi
+
 GS_WRAPPER_BIN="$(find_gs_wrapper || true)"
 if [ -z "$GS_WRAPPER_BIN" ]; then
     echo "gs-wrapper-compat: could not find gs-wrapper script." >&2
     exit 1
 fi
-
-SLR_ENTRY="$(find_slr || true)"
 
 # Run gs-wrapper outside pressure-vessel so flatpak-spawn & gamescope are available,
 # then enter SteamLinuxRuntime -> Proton.
